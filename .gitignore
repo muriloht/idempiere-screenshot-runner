@@ -1,0 +1,18 @@
+node_modules/
+dist/
+
+# Local configuration with credentials.
+config.yaml
+
+# Generated catalogs, reports, screenshots and debug captures.
+screenshots/
+*.csv
+*.png
+manifest.json
+report.md
+failures.*
+
+# OS/editor noise.
+.DS_Store
+.idea/
+.vscode/

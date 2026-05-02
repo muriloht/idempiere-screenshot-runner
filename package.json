@@ -1,0 +1,29 @@
+{
+  "name": "idempiere-screenshot-runner",
+  "version": "0.1.0",
+  "description": "External screenshot runner for iDempiere WebUI using Playwright.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "bin": {
+    "idempiere-screenshots": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.52.0",
+    "commander": "^12.1.0",
+    "csv-parse": "^5.6.0",
+    "csv-stringify": "^6.5.1",
+    "pg": "^8.13.1",
+    "yaml": "^2.7.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.1",
+    "@types/pg": "^8.11.11",
+    "typescript": "^5.7.3"
+  }
+}

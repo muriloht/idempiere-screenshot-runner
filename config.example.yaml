@@ -1,0 +1,64 @@
+url: http://localhost:6099/webui
+adLanguage: en_US
+
+db:
+  host: idempiere-db.example.local
+  port: 5432
+  database: idempiere
+  schema: adempiere
+  user: adempiere
+  password: change-me
+
+login:
+  user: SuperUser
+  password: change-me
+  language: English (US)
+  client: GardenWorld
+  role: GardenWorld Admin
+
+systemLogin:
+  user: SuperUser
+  password: change-me
+  language: English (US)
+  client: System
+  role: System Administrator
+
+browser:
+  headless: true
+  browser: chromium
+  viewport:
+    width: 1900
+    height: 1000
+  timeoutMs: 30000
+  slowMoMs: 0
+  postLoginDelayMs: 8000
+  concurrency: 1
+
+output:
+  dir: ./screenshots
+  systemName: iDempiere
+  version: 12.0.0
+
+manual:
+  language: pt_BR
+  docsDir: ./manual/docs/system-manual/idempiere
+  imagesDir: ./manual/static/img/system-manual/idempiere
+  publicImageBase: /img/system-manual/idempiere
+  screenshotDir: ./screenshots
+  productName: iDempiere
+  screenshotSystemName: iDempiere
+  clean: false
+  javadocBaseUrl: https://example.com/javadoc
+  schemaspyBaseUrl: https://example.com/schemaspy/tables
+  # placeholderImage: ./placeholder.png
+
+filters:
+  includeTypes:
+    - Window
+    - Process
+    - Report
+    - Form
+    - Workflow
+    - Task
+    - Info
+  menuLimit: 0
