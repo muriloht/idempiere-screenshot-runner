@@ -16,3 +16,8 @@ failures.*
 .DS_Store
 .idea/
 .vscode/
+
+# Local AI tooling harnesses.
+.claude/
+.codex/
+.agents/

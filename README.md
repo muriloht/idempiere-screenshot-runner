@@ -46,6 +46,11 @@ Then adjust the main sections:
 
 Keep `config.yaml` local. It usually contains credentials and is ignored by Git.
 
+> **Heads up on `login.language`** — the WebUI login combobox expects the
+> visible language label, not the AD code (e.g. `English (US)`,
+> `Português (Brasil)`, `Español (Colombia)`). Mismatching this is the most
+> common cause of `Timeout waiting for ZK selector` on login.
+
 ## Build
 
 ```bash
@@ -125,9 +130,11 @@ node dist/cli.js manual --config config.yaml
 
 - `manual.language` controls the language used both for iDempiere metadata translations and for the generated Markdown scaffold (section titles, labels, table headers, Docusaurus category names). The runner verifies that the language is installed in `ad_language` before generating; if it is not, it errors out.
 - `manual.productName` defines the product name used in generated manual image filenames and as the title of the manual index page.
-- `manual.screenshotSystemName` must match the `output.systemName` used when screenshots were captured.
+- `manual.screenshotSystemName` must match the `output.systemName` used when screenshots were captured. Otherwise the manual generator looks for files that do not exist and falls back to the placeholder image (or "missing").
 - `manual.publicImageBase` must match the public image path used by Docusaurus.
-- `browser.concurrency` can greatly speed up screenshot capture, but it also increases load on the iDempiere server.
+- `manual.menuTreeId` defaults to `10`, which is the standard iDempiere main menu tree. Override it if your installation uses a custom tree.
+- `manual.javadocBaseUrl` and `manual.schemaspyBaseUrl` are optional. When set, classnames and table names become hyperlinks; otherwise they render as inline code/text.
+- `browser.concurrency` can greatly speed up screenshot capture, but it also increases load on the iDempiere server. Concurrency above ~20 is aggressive and may destabilize ZK sessions.
 
 ### Label Resolution
 
@@ -148,6 +155,46 @@ manual:
     typeWindowsPlural: Ventanas
     processParametersHeading: "Tabla: Parámetros del Proceso"
 ```
+
+## Known Limitations
+
+- **WebUI/ZK coupling.** Item navigation uses the iDempiere global search
+  box. When two menu entries share the same name, the first match wins and
+  the screenshot may be of an unintended object.
+- **Menu name vs object name.** The generated manual deduplicates by object
+  ID, so multiple menu entries pointing to the same window collapse into
+  one page. The page is named after the object, not the menu.
+- **Stale screenshots.** Filenames embed `output.systemName` and
+  `output.version`. Changing either invalidates previously captured PNGs.
+  The same applies to changing `adLanguage`, since the screenshot file is
+  keyed off the menu name in that language.
+- **Data-dependent screens.** Windows that require existing rows or a
+  specific document state may capture a "Find" dialog or an empty grid.
+  The runner auto-confirms standard Find dialogs but will not seed data.
+- **Hardcoded action codes.** `W/P/R/X/F/T/I` map to Window/Process/Report/
+  Form/Workflow/Task/Info. Custom action codes are ignored.
+- **Performance on large catalogs.** Catalog and manual queries are not
+  paginated; in tenants with several thousand menus they may take minutes.
+- **No automated tests yet.** Validate output against your own iDempiere
+  before relying on it for documentation pipelines.
+
+## Contributing
+
+Issues and pull requests are welcome. Useful information to include in
+bug reports:
+
+- iDempiere version (`output.version`) and language (`adLanguage`,
+  `manual.language`).
+- Output of `node dist/cli.js --help`.
+- The relevant section of `screenshots/failures.md` (or the equivalent
+  `failures.json`) when reporting capture errors.
+- For SQL/manual issues: PostgreSQL schema name and tree id, plus the
+  failing menu/object id.
+
+Run `npm run check` before opening a PR. The project has no test suite
+yet; smoke testing against a real iDempiere instance is appreciated.
+
+Report issues at <https://github.com/muriloht/idempiere-screenshot-runner/issues>.
 
 ## License
 

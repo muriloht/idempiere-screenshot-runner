@@ -26,13 +26,21 @@
   "bin": {
     "idempiere-screenshots": "dist/cli.js"
   },
+  "files": [
+    "dist",
+    "config.example.yaml",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
+  ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "build": "tsc",
     "check": "tsc --noEmit",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@playwright/test": "^1.52.0",

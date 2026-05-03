@@ -40,10 +40,13 @@ function renderMarkdown(results: ScreenshotResult[]): string {
     lines.push("| Type | Name | Category | Error |");
     lines.push("|:---|:---|:---|:---|");
     for (const result of failed) {
+      const firstLine = result.error?.split("\n")[0] ?? "";
       lines.push(
-        `| ${result.item.type} | ${escapeCell(result.item.name)} | ${escapeCell(result.failureCategory ?? "")} | ${escapeCell(result.error ?? "")} |`
+        `| ${result.item.type} | ${escapeCell(result.item.name)} | ${escapeCell(result.failureCategory ?? "")} | ${escapeCell(firstLine)} |`
       );
     }
+    lines.push("");
+    lines.push("See `failures.md` for full error stacks and page state.");
     lines.push("");
   }
 

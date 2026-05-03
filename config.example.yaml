@@ -48,8 +48,11 @@ manual:
   productName: iDempiere
   screenshotSystemName: iDempiere
   clean: false
-  javadocBaseUrl: https://example.com/javadoc
-  schemaspyBaseUrl: https://example.com/schemaspy/tables
+  # AD_Tree_ID of the main menu. Default 10 covers stock iDempiere.
+  # menuTreeId: 10
+  # Optional. Omit to render classnames as inline code instead of links.
+  # javadocBaseUrl: https://your-host/javadoc
+  # schemaspyBaseUrl: https://your-host/schemaspy/tables
   # placeholderImage: ./placeholder.png
 
 filters:

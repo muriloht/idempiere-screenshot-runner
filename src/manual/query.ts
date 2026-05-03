@@ -101,12 +101,12 @@ export async function fetchManualIndex(client: pg.Client, config: ManualConfig):
     with recursive fullmenu(node_id, parent_id, depth, seqno, path) as (
       select n.node_id, n.parent_id, 1, n.seqno, array[row(n.seqno,n.node_id)]
       from ad_treenodemm n
-      where ad_tree_id = 10 and n.parent_id = 0
+      where ad_tree_id = $3 and n.parent_id = 0
       union all
       select n.node_id, n.parent_id, fm.depth + 1, n.seqno, path || row(n.seqno,n.node_id)
       from ad_treenodemm n
       join fullmenu fm on fm.node_id = n.parent_id
-      where ad_tree_id = 10
+      where ad_tree_id = $3
     )
     select
       n.depth,
@@ -123,8 +123,16 @@ export async function fetchManualIndex(client: pg.Client, config: ManualConfig):
       end as name,
       ${typeSql} as type,
       coalesce(
-        case when x.classname is not null then '[' || x.classname || '](' || $2 || '/' || replace(x.classname, '.', '/') || '.html)' end,
-        case when p.classname is not null then '[' || p.classname || '](' || $2 || '/' || replace(p.classname, '.', '/') || '.html)' end,
+        case
+          when x.classname is not null and $2::text is not null
+            then '[' || x.classname || '](' || $2 || '/' || replace(x.classname, '.', '/') || '.html)'
+          when x.classname is not null then x.classname
+        end,
+        case
+          when p.classname is not null and $2::text is not null
+            then '[' || p.classname || '](' || $2 || '/' || replace(p.classname, '.', '/') || '.html)'
+          when p.classname is not null then p.classname
+        end,
         p.procedurename,
         t.os_command,
         replace(i.fromclause, chr(10), ' '),
@@ -157,7 +165,8 @@ export async function fetchManualIndex(client: pg.Client, config: ManualConfig):
     order by n.path
   `;
 
-  const result = await client.query(sql, [config.language, config.javadocBaseUrl.replace(/\/$/, "")]);
+  const javadocBase = config.javadocBaseUrl ? config.javadocBaseUrl.replace(/\/$/, "") : null;
+  const result = await client.query(sql, [config.language, javadocBase, config.menuTreeId]);
   return result.rows.map((row) => ({
     depth: Number(row.depth),
     isSummary: row.issummary === "Y",
@@ -373,7 +382,7 @@ async function fetchParameters(client: pg.Client, config: ManualConfig): Promise
       coalesce(r.name, '') as reference_name
     from ad_process_para pp
     left join ad_process_para_trl pt on pt.ad_language = $1 and pt.ad_process_para_id = pp.ad_process_para_id and pt.istranslated = 'Y'
-    left join ad_reference r on r.validationtype = 'D' and r.ad_reference_id = pp.ad_reference_id
+    left join ad_reference r on r.ad_reference_id = pp.ad_reference_id
     where pp.isactive = 'Y'
     order by pp.ad_process_id, pp.seqno, pp.ad_process_para_id
   `;

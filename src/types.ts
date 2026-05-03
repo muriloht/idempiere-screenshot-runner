@@ -69,8 +69,9 @@ export interface ManualConfig {
   productName: string;
   screenshotSystemName: string;
   clean: boolean;
-  javadocBaseUrl: string;
-  schemaspyBaseUrl: string;
+  menuTreeId: number;
+  javadocBaseUrl?: string;
+  schemaspyBaseUrl?: string;
   placeholderImage?: string;
   labels?: PartialManualLabels;
 }

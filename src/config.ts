@@ -124,8 +124,9 @@ const configSchema = z.object({
       productName: z.string().optional(),
       screenshotSystemName: z.string().optional(),
       clean: z.boolean().default(false),
-      javadocBaseUrl: z.string().url().default("https://example.com/javadoc"),
-      schemaspyBaseUrl: z.string().url().default("https://example.com/schemaspy/tables"),
+      menuTreeId: z.number().int().positive().default(10),
+      javadocBaseUrl: z.string().url().optional(),
+      schemaspyBaseUrl: z.string().url().optional(),
       placeholderImage: z.string().optional(),
       labels: manualLabelsSchema.optional()
     })

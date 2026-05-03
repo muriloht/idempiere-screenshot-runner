@@ -25,7 +25,12 @@ export function renderManualPage(page: ManualPage, config: ManualConfig, labels:
   ];
 
   if (page.className) {
-    lines.push(`**${labels.class}:** [${html(page.className)}](${config.javadocBaseUrl.replace(/\/$/, "")}/${page.className.replace(/\./g, "/")}.html)`);
+    if (config.javadocBaseUrl) {
+      const javadocBase = config.javadocBaseUrl.replace(/\/$/, "");
+      lines.push(`**${labels.class}:** [${html(page.className)}](${javadocBase}/${page.className.replace(/\./g, "/")}.html)`);
+    } else {
+      lines.push(`**${labels.class}:** \`${html(page.className)}\``);
+    }
   }
 
   lines.push("", `![](${image})`, "");
@@ -102,11 +107,13 @@ function renderFieldTable(fields: WindowField[], config: ManualConfig, labels: M
     "|----------|---------------|-----------|--------------------|"
   ];
 
+  const schemaspyBase = config.schemaspyBaseUrl?.replace(/\/$/, "");
   for (const field of fields) {
     const table = field.tableName.toLowerCase();
-    const link = table ? `[${table}](${config.schemaspyBaseUrl.replace(/\/$/, "")}/${table}.html)` : "";
+    const tableRef = table ? (schemaspyBase ? `[${table}](${schemaspyBase}/${table}.html)` : table) : "";
+    const tablePrefix = tableRef ? `${tableRef}.` : "";
     lines.push(
-      `| ${cell(field.name)} | ${cell(field.description)} | ${cell(field.help)} | ${link}.${cell(field.columnName)}<small> ${cell(field.dbType)} <br/> ${cell(field.referenceName)}</small> |`
+      `| ${cell(field.name)} | ${cell(field.description)} | ${cell(field.help)} | ${tablePrefix}${cell(field.columnName)}<small> ${cell(field.dbType)} <br/> ${cell(field.referenceName)}</small> |`
     );
   }
 
@@ -143,7 +150,9 @@ function html(value: string): string {
   return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/\{/g, "&#123;")
+    .replace(/\}/g, "&#125;");
 }
 
 function cell(value: string): string {
