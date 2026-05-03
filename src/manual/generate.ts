@@ -2,28 +2,19 @@ import { cp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { screenshotFileName } from "../catalog/normalize-name.js";
 import { withPostgres } from "../db/postgres.js";
-import type { CatalogItemType, ManualConfig, RunnerConfig } from "../types.js";
+import type { ManualConfig, RunnerConfig } from "../types.js";
+import { MANUAL_DIRS, MANUAL_TYPE_ORDER } from "./categories.js";
 import type { ManualLabels } from "./labels.js";
 import { resolveManualLabels, TYPE_PLURAL_LABEL_KEYS } from "./labels.js";
+import type { ManualPage } from "./model.js";
 import { assertLanguageInstalled, fetchDictionaryLabels, fetchManualIndex, fetchManualPages } from "./query.js";
-import { manualDir, manualFileName, manualImageFileName, renderIndex, renderManualPage } from "./render.js";
-
-const categoryDirsByType: Record<CatalogItemType, string> = {
-  Form: "form",
-  Info: "info",
-  Process: "process",
-  Report: "report",
-  Task: "task",
-  Window: "window",
-  Workflow: "workflow"
-};
-
-const categoryOrder: CatalogItemType[] = ["Form", "Info", "Process", "Report", "Task", "Window", "Workflow"];
+import { manualFileName, manualImageFileName, renderIndex, renderManualPage } from "./render.js";
 
 export interface ManualGenerationResult {
   pages: number;
   copiedImages: number;
   placeholderImages: number;
+  keptImages: number;
   missingImages: number;
   docsDir: string;
   imagesDir: string;
@@ -38,33 +29,35 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
   }
 
   const manual = config.manual;
+  const db = config.db;
   const shouldClean = cleanOverride ?? manual.clean;
   const docsDir = resolve(manual.docsDir);
   const imagesDir = resolve(manual.imagesDir);
 
   await prepareOutput(docsDir, imagesDir, shouldClean);
 
-  const { pages, indexItems, labels } = await withPostgres(config.db, async (client) => {
+  const { pages, indexItems, labels } = await withPostgres(db, async (client) => {
     await assertLanguageInstalled(client, manual.language);
     const dictLabels = await fetchDictionaryLabels(client, manual.language);
     return {
-      pages: await fetchManualPages(client, manual),
+      pages: await fetchManualPages(client, manual, db.schema),
       indexItems: await fetchManualIndex(client, manual),
       labels: resolveManualLabels(manual.language, dictLabels, manual.labels)
     };
   });
 
-  for (const type of categoryOrder) {
-    await mkdir(join(docsDir, categoryDirsByType[type]), { recursive: true });
+  for (const type of MANUAL_TYPE_ORDER) {
+    await mkdir(join(docsDir, MANUAL_DIRS[type]), { recursive: true });
   }
   await mkdir(imagesDir, { recursive: true });
 
   let copiedImages = 0;
   let placeholderImages = 0;
+  let keptImages = 0;
   let missingImages = 0;
 
   for (const page of pages) {
-    const dir = manualDir(page.type);
+    const dir = MANUAL_DIRS[page.type];
     await writeFile(join(docsDir, dir, manualFileName(page, config.output.version)), renderManualPage(page, manual, labels, config.output.version), "utf8");
 
     const imageResult = await copyImage(page, manual, config.output.version);
@@ -72,6 +65,8 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
       copiedImages += 1;
     } else if (imageResult === "placeholder") {
       placeholderImages += 1;
+    } else if (imageResult === "kept") {
+      keptImages += 1;
     } else {
       missingImages += 1;
     }
@@ -84,6 +79,7 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
     pages: pages.length,
     copiedImages,
     placeholderImages,
+    keptImages,
     missingImages,
     docsDir,
     imagesDir
@@ -107,16 +103,25 @@ async function cleanDir(dir: string): Promise<void> {
 }
 
 async function copyImage(
-  page: Parameters<typeof manualFileName>[0],
+  page: ManualPage,
   config: ManualConfig,
   version: string
-): Promise<"copied" | "placeholder" | "missing"> {
+): Promise<"copied" | "placeholder" | "kept" | "missing"> {
   const destination = join(resolve(config.imagesDir), manualImageFileName(page, config, version));
-  const source = join(resolve(config.screenshotDir), screenshotFileName(page.name, page.type, config.screenshotSystemName, version));
 
-  if (await exists(source)) {
-    await cp(source, destination, { force: true });
-    return "copied";
+  for (const screenshotName of page.screenshotNames) {
+    const source = join(
+      resolve(config.screenshotDir),
+      screenshotFileName(screenshotName, page.type, config.screenshotSystemName, version)
+    );
+    if (await exists(source)) {
+      await cp(source, destination, { force: true });
+      return "copied";
+    }
+  }
+
+  if (await exists(destination)) {
+    return "kept";
   }
 
   if (config.placeholderImage && (await exists(config.placeholderImage))) {
@@ -129,9 +134,9 @@ async function copyImage(
 
 async function writeCategories(docsDir: string, labels: ManualLabels): Promise<void> {
   await Promise.all(
-    categoryOrder.map((type, index) =>
+    MANUAL_TYPE_ORDER.map((type, index) =>
       writeFile(
-        join(docsDir, categoryDirsByType[type], "_category_.json"),
+        join(docsDir, MANUAL_DIRS[type], "_category_.json"),
         `${JSON.stringify({ label: labels[TYPE_PLURAL_LABEL_KEYS[type]], position: index + 1, collapsed: true }, null, 2)}\n`,
         "utf8"
       )

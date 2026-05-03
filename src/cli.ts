@@ -67,7 +67,7 @@ program
     console.log(`Docs: ${result.docsDir}`);
     console.log(`Images: ${result.imagesDir}`);
     console.log(
-      `Images copied: ${result.copiedImages}, placeholders: ${result.placeholderImages}, missing: ${result.missingImages}`
+      `Images copied: ${result.copiedImages}, placeholders: ${result.placeholderImages}, kept: ${result.keptImages}, missing: ${result.missingImages}`
     );
   });
 

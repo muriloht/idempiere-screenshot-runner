@@ -1,22 +1,9 @@
 import { normalizeFileName } from "../catalog/normalize-name.js";
 import type { CatalogItemType, ManualConfig } from "../types.js";
+import { isDocumentedType } from "./categories.js";
 import type { ManualLabels } from "./labels.js";
 import { TYPE_LABEL_KEYS } from "./labels.js";
 import type { ManualIndexItem, ManualPage, ProcessParameter, WindowField, WorkflowNode } from "./model.js";
-
-const dirs: Record<CatalogItemType, string> = {
-  Window: "window",
-  Process: "process",
-  Report: "report",
-  Form: "form",
-  Workflow: "workflow",
-  Task: "task",
-  Info: "info"
-};
-
-export function manualDir(type: ManualPage["type"]): string {
-  return dirs[type];
-}
 
 export function manualFileName(page: Pick<ManualPage, "type" | "id" | "name">, version: string): string {
   return `${normalizeFileName(page.name)}_${page.type}_ID-${page.id}_v${normalizeFileName(version)}.md`;
@@ -88,7 +75,7 @@ export function renderIndex(items: ManualIndexItem[], productName: string, label
     const action = item.type.toLowerCase();
     const file = `${item.encodedName}_${item.type}_ID-${item.sourceId}_v${normalizeFileName(version)}.md`;
     const typeLabel = labels[TYPE_LABEL_KEYS[item.type as CatalogItemType]] ?? item.type;
-    lines.push(`| [${escapeCell(item.name)}](./${action}/${file}) | ${typeLabel} | <small><br/> ${item.technical} <br/></small> |<br/>`);
+    lines.push(`| [${escapeCell(item.name)}](./${action}/${file}) | ${typeLabel} | <small><br/> ${escapeCell(item.technical)} <br/></small> |<br/>`);
   }
 
   lines.push("");
@@ -163,6 +150,3 @@ function escapeCell(value: string): string {
   return value.replace(/\|/g, "\\|").replace(/\r?\n/g, "<br/>");
 }
 
-function isDocumentedType(type: string): boolean {
-  return ["Window", "Process", "Report", "Form", "Workflow", "Task", "Info"].includes(type);
-}

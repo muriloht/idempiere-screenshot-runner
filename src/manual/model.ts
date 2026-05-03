@@ -4,14 +4,12 @@ export interface ManualPage {
   type: CatalogItemType;
   id: number;
   name: string;
+  screenshotNames: string[];
   created: string;
   updated: string;
   description: string;
   help: string;
   className?: string;
-  procedureName?: string;
-  fromClause?: string;
-  osCommand?: string;
   tabs?: WindowTab[];
   parameters?: ProcessParameter[];
   nodes?: WorkflowNode[];
@@ -37,7 +35,6 @@ export interface WindowField {
   columnName: string;
   dbType: string;
   referenceName: string;
-  seqNo: number;
 }
 
 export interface ProcessParameter {
@@ -46,7 +43,6 @@ export interface ProcessParameter {
   help: string;
   columnName: string;
   referenceName: string;
-  seqNo: number;
 }
 
 export interface WorkflowNode {
@@ -55,17 +51,12 @@ export interface WorkflowNode {
   help: string;
   actionName: string;
   zoomName: string;
-  depth: number;
 }
 
 export interface ManualIndexItem {
-  id: number | null;
-  parentId: number | null;
   depth: number;
-  seqNo: number;
   isSummary: boolean;
   name: string;
-  typeCode: string;
   type: string;
   technical: string;
   sourceId: number | null;

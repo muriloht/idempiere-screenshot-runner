@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { actionTypeCaseSql } from "./action-type.js";
 import type { CatalogItem, CatalogItemType, RunnerConfig } from "../types.js";
 
 interface CatalogRow {
@@ -13,18 +14,7 @@ interface CatalogRow {
   source_id: number | null;
 }
 
-const actionTypeSql = `
-  case m.action
-    when 'W' then 'Window'
-    when 'P' then 'Process'
-    when 'R' then 'Report'
-    when 'X' then 'Form'
-    when 'F' then 'Workflow'
-    when 'T' then 'Task'
-    when 'I' then 'Info'
-    else null
-  end
-`;
+const actionTypeSql = actionTypeCaseSql("m.action", "null");
 
 export async function fetchCatalog(client: pg.Client, config: RunnerConfig): Promise<CatalogItem[]> {
   const rows = await fetchMenuCatalog(client, config);
