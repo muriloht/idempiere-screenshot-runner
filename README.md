@@ -1,21 +1,24 @@
 # iDempiere Screenshot Runner
 
-External TypeScript/Playwright runner for capturing iDempiere WebUI screenshots and generating Docusaurus Markdown manual pages from PostgreSQL metadata.
+External TypeScript/Playwright runner for capturing iDempiere WebUI screenshots and generating Docusaurus MDX manual pages from PostgreSQL metadata.
 
 ## Features
 
 - Builds a menu catalog from iDempiere database metadata.
 - Captures screenshots for windows, processes, reports, forms, workflows, tasks, and info windows.
 - Writes execution reports with captured and failed items.
-- Generates Docusaurus Markdown manual pages.
+- Generates Docusaurus MDX manual pages with tabs, admonitions, and a card-grid index.
 - Copies screenshots to the manual public image directory.
-- Generates `_category_.json` files and `index.md`.
+- Generates `_category_.json` files and `index.mdx`.
 
 ## Requirements
 
 - Node.js 22, or another version compatible with this project's `tsconfig`.
 - Network access to the iDempiere PostgreSQL database.
 - Network access to the iDempiere WebUI.
+- A Docusaurus 3 site (preset-classic) to host the generated manual. The
+  output uses `@theme/Tabs`, `@theme/TabItem` and `@theme/DocCardList`,
+  which all ship with the classic preset.
 
 ## Installation
 
@@ -135,6 +138,22 @@ node dist/cli.js manual --config config.yaml
 - `manual.menuTreeId` defaults to `10`, which is the standard iDempiere main menu tree. Override it if your installation uses a custom tree.
 - `manual.javadocBaseUrl` and `manual.schemaspyBaseUrl` are optional. When set, classnames and table names become hyperlinks; otherwise they render as inline code/text.
 - `browser.concurrency` can greatly speed up screenshot capture, but it also increases load on the iDempiere server. Concurrency above ~20 is aggressive and may destabilize ZK sessions.
+
+### Generated layout
+
+- Per-object pages are emitted as `.mdx` with YAML front-matter
+  (`title`, `sidebar_label`, `description`, `tags`).
+- The header carries Infima badges (type, internal id), a date line and
+  the screenshot. Description and Help render as plain Markdown
+  paragraphs, so short text does not blow up into oversized boxes.
+- Window pages emit each iDempiere tab as a sequential `## Tab: X`
+  section. Docusaurus' right TOC then auto-builds the in-page
+  navigation, and `Ctrl+F` works across the whole window.
+- The `index.mdx` mirrors the iDempiere menu hierarchy as headings and
+  lists each item as a one-line Markdown link
+  (`- **[Name](./window/Foo.mdx)** — Type · technical info`). The
+  `.mdx` extension lets Docusaurus' `transformLinks` resolve the right
+  doc URL.
 
 ### Label Resolution
 

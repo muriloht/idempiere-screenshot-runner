@@ -17,6 +17,23 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 - `prepublishOnly` script that builds before publishing.
 
 ### Changed
+- **Manual output is now MDX.** Per-object pages are emitted as `.mdx`
+  with YAML front-matter (`title`, `sidebar_label`, `description`,
+  `tags`) and a small badge row for type and internal id.
+- Window pages render each iDempiere tab as a sequential `## Tab: X`
+  section instead of a single block of stacked H3s. Docusaurus' right
+  TOC then auto-builds the in-page navigation.
+- `index.md` is now `index.mdx`. The flat per-category tables are
+  replaced by a dense one-line-per-item Markdown list under the
+  preserved iDempiere menu hierarchy. Each entry is a plain Markdown
+  link (`[Name](./window/Foo.mdx)`) so Docusaurus' MDX loader resolves
+  the URL via `transformLinks`.
+- Description and Help render as plain Markdown paragraphs instead of
+  `:::info` admonitions and collapsed `<details>` blocks, so short text
+  no longer becomes oversized boxes.
+- Field tables preserve the iDempiere stored case for table names
+  (`M_Product.AD_Client_ID`); only the SchemaSpy URL is lowercased
+  (`/schemaspy/m_product.html`), matching SchemaSpy's default output.
 - Manual Markdown rendering now escapes `{` and `}` as HTML entities, so
   iDempiere help text containing `{0}`-style placeholders no longer
   breaks the Docusaurus MDX build.
@@ -27,6 +44,14 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
   `validationtype = 'D'`, aligning behavior with window field rendering.
 - `report.md` failure table now shows only the first line of each error;
   full stack/page state remains in `failures.md`.
+
+### Migration notes
+- Requires Docusaurus 3 with `preset-classic`. Generated MDX uses
+  Markdown links with `.mdx` extensions and stock Infima `badge`
+  classes; no extra components or imports are required on the consumer
+  site.
+- If your Docusaurus sidebar referenced `index.md`, update it to
+  `index.mdx` (the route itself is unchanged).
 
 ### Fixed
 - `.claude/`, `.codex/` and `.agents/` are now in `.gitignore`, so AI

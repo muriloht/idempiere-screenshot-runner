@@ -3,45 +3,51 @@ import type { CatalogItemType, ManualConfig } from "../types.js";
 import { isDocumentedType } from "./categories.js";
 import type { ManualLabels } from "./labels.js";
 import { TYPE_LABEL_KEYS } from "./labels.js";
-import type { ManualIndexItem, ManualPage, ProcessParameter, WindowField, WorkflowNode } from "./model.js";
+import type { ManualIndexItem, ManualPage, ProcessParameter, WindowField, WindowTab, WorkflowNode } from "./model.js";
 
 export function manualFileName(page: Pick<ManualPage, "type" | "id" | "name">, version: string): string {
-  return `${normalizeFileName(page.name)}_${page.type}_ID-${page.id}_v${normalizeFileName(version)}.md`;
+  return `${manualPageSlug(page, version)}.mdx`;
 }
 
 export function manualImageFileName(page: Pick<ManualPage, "type" | "name">, config: ManualConfig, version: string): string {
   return `${normalizeFileName(page.name)}-${page.type}_${normalizeFileName(config.productName)}_v${normalizeFileName(version)}.png`;
 }
 
-export function renderManualPage(page: ManualPage, config: ManualConfig, labels: ManualLabels, version: string): string {
-  const image = `${config.publicImageBase.replace(/\/$/, "")}/${manualImageFileName(page, config, version)}`;
-  const typeLabel = labels[TYPE_LABEL_KEYS[page.type]];
-  const lines = [
-    `# ${typeLabel}: ${html(page.name)}`,
-    "",
-    `**[ ${labels.created}:** ${page.created} - **${labels.updated}:** ${page.updated} **]**  `,
-    `**${labels.description}:** ${html(page.description)}  `,
-    `**${labels.help}:** ${html(page.help)}${page.className ? "  " : ""}`
-  ];
+function manualPageSlug(page: Pick<ManualPage, "type" | "id" | "name">, version: string): string {
+  return `${normalizeFileName(page.name)}_${page.type}_ID-${page.id}_v${normalizeFileName(version)}`;
+}
 
-  if (page.className) {
-    if (config.javadocBaseUrl) {
-      const javadocBase = config.javadocBaseUrl.replace(/\/$/, "");
-      lines.push(`**${labels.class}:** [${html(page.className)}](${javadocBase}/${page.className.replace(/\./g, "/")}.html)`);
-    } else {
-      lines.push(`**${labels.class}:** \`${html(page.className)}\``);
-    }
+export function renderManualPage(page: ManualPage, config: ManualConfig, labels: ManualLabels, version: string): string {
+  const typeLabel = labels[TYPE_LABEL_KEYS[page.type]];
+  const image = `${config.publicImageBase.replace(/\/$/, "")}/${manualImageFileName(page, config, version)}`;
+  const lines: string[] = [];
+
+  lines.push(...frontMatter(page, typeLabel));
+  lines.push("");
+  lines.push(`# ${html(page.name)}`, "");
+  lines.push(...metaRow(page, typeLabel));
+  lines.push("", `![${html(page.name)}](${image})`, "");
+
+  if (page.description) {
+    lines.push(`**${labels.description}:** ${html(page.description)}`, "");
   }
 
-  lines.push("", `![](${image})`, "");
+  if (page.help) {
+    lines.push(`**${labels.help}:** ${html(page.help)}`, "");
+  }
+
+  if (page.className) {
+    lines.push(classLine(page.className, labels.class, config.javadocBaseUrl), "");
+  }
 
   if (page.type === "Window") {
-    lines.push(...renderWindowTabs(page, config, labels));
+    lines.push(...renderWindowTabsBlock(page, config, labels));
   } else if ((page.type === "Process" || page.type === "Report") && page.parameters && page.parameters.length > 0) {
-    lines.push(page.type === "Report" ? labels.reportParametersHeading : labels.processParametersHeading);
+    const heading = page.type === "Report" ? labels.reportParametersHeading : labels.processParametersHeading;
+    lines.push(`## ${heading}`, "");
     lines.push(...renderParameterTable(page.parameters, labels), "");
   } else if (page.type === "Workflow") {
-    lines.push(labels.workflowFieldsHeading, "");
+    lines.push(`## ${labels.workflowFieldsHeading}`, "");
     lines.push(...renderWorkflowTable(page.nodes ?? [], labels), "");
   }
 
@@ -49,20 +55,36 @@ export function renderManualPage(page: ManualPage, config: ManualConfig, labels:
 }
 
 export function renderIndex(items: ManualIndexItem[], productName: string, labels: ManualLabels, version: string): string {
-  const lines = [`# ${productName}`, ""];
-  let tableOpen = false;
+  const lines: string[] = [
+    "---",
+    `title: ${yamlScalar(productName)}`,
+    `sidebar_label: ${yamlScalar(productName)}`,
+    "---",
+    "",
+    `# ${html(productName)}`,
+    ""
+  ];
+
+  const typeLabels = buildTypeLabels(labels);
+  let buffer: ManualIndexItem[] = [];
+
+  const flush = () => {
+    if (buffer.length === 0) {
+      return;
+    }
+    for (const item of buffer) {
+      lines.push(renderIndexEntry(item, typeLabels, version));
+    }
+    lines.push("");
+    buffer = [];
+  };
 
   for (const item of items) {
-    const level = item.depth + 1;
+    const level = item.depth + 2;
+
     if (item.isSummary) {
-      if (tableOpen) {
-        lines.push("");
-        tableOpen = false;
-      }
-      if (level === 2) {
-        lines.push("");
-      }
-      const marker = level < 5 ? "#".repeat(level) : "";
+      flush();
+      const marker = level <= 6 ? "#".repeat(level) : "######";
       lines.push(`${marker} ${html(item.name)}`.trim(), "");
       continue;
     }
@@ -71,46 +93,102 @@ export function renderIndex(items: ManualIndexItem[], productName: string, label
       continue;
     }
 
-    if (!tableOpen) {
-      lines.push(`| **${labels.item}** | **${labels.type}** | **${labels.details}** |`);
-      lines.push("|---|---|---|");
-      tableOpen = true;
-    }
-
-    const action = item.type.toLowerCase();
-    const file = `${item.encodedName}_${item.type}_ID-${item.sourceId}_v${normalizeFileName(version)}.md`;
-    const typeLabel = labels[TYPE_LABEL_KEYS[item.type as CatalogItemType]] ?? item.type;
-    lines.push(`| [${cell(item.name)}](./${action}/${file}) | ${typeLabel} | <small><br/> ${cell(item.technical)} <br/></small> |<br/>`);
+    buffer.push(item);
   }
+  flush();
 
-  lines.push("");
   return `${lines.join("\n")}\n`;
 }
 
-function renderWindowTabs(page: ManualPage, config: ManualConfig, labels: ManualLabels): string[] {
+function frontMatter(page: ManualPage, typeLabel: string): string[] {
+  const lines = [
+    "---",
+    `title: ${yamlScalar(page.name)}`,
+    `sidebar_label: ${yamlScalar(page.name)}`
+  ];
+  const description = compactWhitespace(page.description).slice(0, 160);
+  if (description) {
+    lines.push(`description: ${yamlScalar(description)}`);
+  }
+  lines.push(`tags: [${yamlScalar(typeLabel)}]`);
+  lines.push("---");
+  return lines;
+}
+
+function metaRow(page: ManualPage, typeLabel: string): string[] {
+  const badges = [
+    badge("primary", typeLabel),
+    badge("secondary", `ID ${page.id}`)
+  ].join(" ");
+  const dates = (page.created || page.updated)
+    ? `*${html(page.created)} → ${html(page.updated)}*`
+    : "";
+  return dates ? [badges, "", dates] : [badges];
+}
+
+function badge(variant: string, text: string): string {
+  return `<span className="badge badge--${variant}">${html(text)}</span>`;
+}
+
+function classLine(className: string, label: string, javadocBaseUrl: string | undefined): string {
+  if (javadocBaseUrl) {
+    const javadocBase = javadocBaseUrl.replace(/\/$/, "");
+    return `**${label}:** [\`${html(className)}\`](${javadocBase}/${className.replace(/\./g, "/")}.html)`;
+  }
+  return `**${label}:** \`${html(className)}\``;
+}
+
+function renderWindowTabsBlock(page: ManualPage, config: ManualConfig, labels: ManualLabels): string[] {
+  const tabs = page.tabs ?? [];
+  if (tabs.length === 0) {
+    return [];
+  }
+
   const lines: string[] = [];
-  for (const tab of page.tabs ?? []) {
-    lines.push(`### ${labels.tab}: ${html(tab.name)}`, "");
-    lines.push(`**[ ${labels.created}:** ${tab.created} - **${labels.updated}:** ${tab.updated} **]**   `);
-    lines.push(`**${labels.description}:** ${html(tab.description)}  `);
-    lines.push(`**${labels.help}:** ${html(tab.help)}  `);
-    lines.push(`**${labels.tabLevel}:** ${tab.tabLevel}`, "");
-    lines.push(`${labels.table} ${tab.seqNo}: ${html(tab.name)} - ${labels.fields}`, "");
+  for (const tab of tabs) {
+    lines.push(...renderWindowTab(tab, config, labels));
+  }
+  return lines;
+}
+
+function renderWindowTab(tab: WindowTab, config: ManualConfig, labels: ManualLabels): string[] {
+  const indent = tab.tabLevel > 0 ? `${"› ".repeat(tab.tabLevel)}` : "";
+  const lines: string[] = [`## ${labels.tab}: ${html(`${indent}${tab.name}`)}`, ""];
+
+  const meta = [
+    `${labels.tabLevel} ${tab.tabLevel}`,
+    `${labels.created} ${tab.created}`,
+    `${labels.updated} ${tab.updated}`
+  ].join(" · ");
+  lines.push(`*${html(meta)}*`, "");
+
+  if (tab.description) {
+    lines.push(`**${labels.description}:** ${html(tab.description)}`, "");
+  }
+
+  if (tab.help) {
+    lines.push(`**${labels.help}:** ${html(tab.help)}`, "");
+  }
+
+  if (tab.fields.length > 0) {
     lines.push(...renderFieldTable(tab.fields, config, labels), "");
   }
+
   return lines;
 }
 
 function renderFieldTable(fields: WindowField[], config: ManualConfig, labels: ManualLabels): string[] {
   const lines = [
     `| **${labels.name}** | **${labels.description}** | **${labels.help}** | **${labels.technicalData}** |`,
-    "|----------|---------------|-----------|--------------------|"
+    "|---|---|---|---|"
   ];
 
   const schemaspyBase = config.schemaspyBaseUrl?.replace(/\/$/, "");
   for (const field of fields) {
-    const table = field.tableName.toLowerCase();
-    const tableRef = table ? (schemaspyBase ? `[${table}](${schemaspyBase}/${table}.html)` : table) : "";
+    const tableName = field.tableName;
+    const tableRef = tableName
+      ? (schemaspyBase ? `[${tableName}](${schemaspyBase}/${tableName.toLowerCase()}.html)` : tableName)
+      : "";
     const tablePrefix = tableRef ? `${tableRef}.` : "";
     lines.push(
       `| ${cell(field.name)} | ${cell(field.description)} | ${cell(field.help)} | ${tablePrefix}${cell(field.columnName)}<small> ${cell(field.dbType)} <br/> ${cell(field.referenceName)}</small> |`
@@ -123,7 +201,7 @@ function renderFieldTable(fields: WindowField[], config: ManualConfig, labels: M
 function renderParameterTable(parameters: ProcessParameter[], labels: ManualLabels): string[] {
   const lines = [
     `| **${labels.name}** | **${labels.description}** | **${labels.help}** | **${labels.technicalData}** |`,
-    "|----------|---------------|-----------|--------------------|"
+    "|---|---|---|---|"
   ];
   for (const parameter of parameters) {
     lines.push(
@@ -136,7 +214,7 @@ function renderParameterTable(parameters: ProcessParameter[], labels: ManualLabe
 function renderWorkflowTable(nodes: WorkflowNode[], labels: ManualLabels): string[] {
   const lines = [
     `| **${labels.name}** | **${labels.description}** | **${labels.help}** | **${labels.type}** | **${labels.zoom}** |`,
-    "|----------|---------------|-----------|----------|----------|"
+    "|---|---|---|---|---|"
   ];
   for (const node of nodes) {
     lines.push(
@@ -144,6 +222,51 @@ function renderWorkflowTable(nodes: WorkflowNode[], labels: ManualLabels): strin
     );
   }
   return lines;
+}
+
+function buildTypeLabels(labels: ManualLabels): Record<CatalogItemType, string> {
+  return {
+    Window: labels[TYPE_LABEL_KEYS.Window],
+    Process: labels[TYPE_LABEL_KEYS.Process],
+    Report: labels[TYPE_LABEL_KEYS.Report],
+    Form: labels[TYPE_LABEL_KEYS.Form],
+    Workflow: labels[TYPE_LABEL_KEYS.Workflow],
+    Task: labels[TYPE_LABEL_KEYS.Task],
+    Info: labels[TYPE_LABEL_KEYS.Info]
+  };
+}
+
+function renderIndexEntry(
+  item: ManualIndexItem,
+  typeLabels: Record<CatalogItemType, string>,
+  version: string
+): string {
+  const type = item.type as CatalogItemType;
+  const action = type.toLowerCase();
+  const safeVersion = normalizeFileName(version);
+  const slug = `./${action}/${item.encodedName}_${type}_ID-${item.sourceId}_v${safeVersion}.mdx`;
+  const typeLabel = typeLabels[type] ?? item.type;
+  const technical = stripMarkdown(item.technical);
+  const trail = technical ? ` · ${html(technical)}` : "";
+  return `- **[${html(item.name)}](${slug})** — ${html(typeLabel)}${trail}`;
+}
+
+function stripMarkdown(value: string): string {
+  return value
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`/g, "")
+    .replace(/\n+/g, " · ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function compactWhitespace(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function yamlScalar(value: string): string {
+  const cleaned = compactWhitespace(value);
+  return `'${cleaned.replace(/'/g, "''")}'`;
 }
 
 function html(value: string): string {

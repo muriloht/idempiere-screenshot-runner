@@ -77,7 +77,7 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
   }
 
   await writeCategories(docsDir, labels);
-  await writeFile(join(docsDir, "index.md"), renderIndex(indexItems, manual.productName, labels, config.output.version), "utf8");
+  await writeFile(join(docsDir, "index.mdx"), renderIndex(indexItems, manual.productName, labels, config.output.version), "utf8");
 
   return {
     pages: pages.length,
