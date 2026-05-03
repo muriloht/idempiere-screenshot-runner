@@ -2,6 +2,7 @@ import type pg from "pg";
 import { normalizeFileName } from "../catalog/normalize-name.js";
 import { actionTypeCaseSql } from "../db/action-type.js";
 import type { ManualConfig } from "../types.js";
+import { isDocumentedType } from "./categories.js";
 import type { PartialManualLabels } from "./labels.js";
 import type { ManualIndexItem, ManualPage, ProcessParameter, WindowField, WindowTab, WorkflowNode } from "./model.js";
 
@@ -68,9 +69,14 @@ export async function fetchDictionaryLabels(client: pg.Client, language: string)
   return labels;
 }
 
-export async function fetchManualPages(client: pg.Client, config: ManualConfig, schema: string): Promise<ManualPage[]> {
-  const simple = await fetchSimplePages(client, config);
-  const windows = await fetchWindows(client, config, schema);
+export async function fetchManualPages(
+  client: pg.Client,
+  config: ManualConfig,
+  schema: string,
+  adLanguage: string
+): Promise<ManualPage[]> {
+  const simple = await fetchSimplePages(client, config, adLanguage);
+  const windows = await fetchWindows(client, config, schema, adLanguage);
   const parameters = await fetchParameters(client, config);
   const nodes = await fetchWorkflowNodes(client, config);
 
@@ -142,7 +148,7 @@ export async function fetchManualIndex(client: pg.Client, config: ManualConfig):
     left join ad_infowindow i on m.ad_infowindow_id = i.ad_infowindow_id and i.isactive = 'Y'
     left join ad_infowindow_trl itrl on itrl.ad_language = $1 and itrl.ad_infowindow_id = i.ad_infowindow_id and itrl.istranslated = 'Y'
     left join lateral (
-      select string_agg(lower(tbl.tablename), '<br/>' order by tbl.tablename) as tables
+      select string_agg(lower(tbl.tablename), chr(10) order by tbl.tablename) as tables
       from ad_tab tab
       join ad_table tbl on tbl.ad_table_id = tab.ad_table_id
       where tab.ad_window_id = m.ad_window_id and tab.isactive = 'Y'
@@ -163,7 +169,7 @@ export async function fetchManualIndex(client: pg.Client, config: ManualConfig):
   }));
 }
 
-async function fetchSimplePages(client: pg.Client, config: ManualConfig): Promise<ManualPage[]> {
+async function fetchSimplePages(client: pg.Client, config: ManualConfig, adLanguage: string): Promise<ManualPage[]> {
   const sql = `
     select type, id, name, screenshot_name, created, updated, description, help, classname, ad_menu_id
     from (
@@ -174,7 +180,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig): Promis
              p.classname, m.ad_menu_id
       from ad_menu m
       join ad_process p on p.ad_process_id = m.ad_process_id
-      left join ad_menu_trl mt on mt.ad_language = $1 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
+      left join ad_menu_trl mt on mt.ad_language = $2 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
       left join ad_process_trl pt on pt.ad_language = $1 and pt.ad_process_id = p.ad_process_id and pt.istranslated = 'Y'
       where m.action = 'P' and m.isactive = 'Y'
       union all
@@ -185,7 +191,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig): Promis
              p.classname, m.ad_menu_id
       from ad_menu m
       join ad_process p on p.ad_process_id = m.ad_process_id
-      left join ad_menu_trl mt on mt.ad_language = $1 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
+      left join ad_menu_trl mt on mt.ad_language = $2 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
       left join ad_process_trl pt on pt.ad_language = $1 and pt.ad_process_id = p.ad_process_id and pt.istranslated = 'Y'
       where m.action = 'R' and m.isactive = 'Y'
       union all
@@ -196,7 +202,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig): Promis
              f.classname, m.ad_menu_id
       from ad_menu m
       join ad_form f on f.ad_form_id = m.ad_form_id
-      left join ad_menu_trl mt on mt.ad_language = $1 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
+      left join ad_menu_trl mt on mt.ad_language = $2 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
       left join ad_form_trl ft on ft.ad_language = $1 and ft.ad_form_id = f.ad_form_id and ft.istranslated = 'Y'
       where m.action = 'X' and m.isactive = 'Y'
       union all
@@ -207,7 +213,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig): Promis
              null::text, m.ad_menu_id
       from ad_menu m
       join ad_workflow w on w.ad_workflow_id = m.ad_workflow_id
-      left join ad_menu_trl mt on mt.ad_language = $1 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
+      left join ad_menu_trl mt on mt.ad_language = $2 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
       left join ad_workflow_trl wt on wt.ad_language = $1 and wt.ad_workflow_id = w.ad_workflow_id and wt.istranslated = 'Y'
       where m.action = 'F' and m.isactive = 'Y'
       union all
@@ -218,7 +224,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig): Promis
              null::text, m.ad_menu_id
       from ad_menu m
       join ad_task t on t.ad_task_id = m.ad_task_id
-      left join ad_menu_trl mt on mt.ad_language = $1 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
+      left join ad_menu_trl mt on mt.ad_language = $2 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
       left join ad_task_trl tt on tt.ad_language = $1 and tt.ad_task_id = t.ad_task_id and tt.istranslated = 'Y'
       where m.action = 'T' and m.isactive = 'Y'
       union all
@@ -229,18 +235,23 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig): Promis
              null::text, m.ad_menu_id
       from ad_menu m
       join ad_infowindow i on i.ad_infowindow_id = m.ad_infowindow_id
-      left join ad_menu_trl mt on mt.ad_language = $1 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
+      left join ad_menu_trl mt on mt.ad_language = $2 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
       left join ad_infowindow_trl it on it.ad_language = $1 and it.ad_infowindow_id = i.ad_infowindow_id and it.istranslated = 'Y'
       where m.action = 'I' and m.isactive = 'Y'
     ) pages
     order by type, id, ad_menu_id
   `;
 
-  const result = await client.query(sql, [config.language]);
+  const result = await client.query(sql, [config.language, adLanguage]);
   return groupPagesByObject(result.rows);
 }
 
-async function fetchWindows(client: pg.Client, config: ManualConfig, schema: string): Promise<ManualPage[]> {
+async function fetchWindows(
+  client: pg.Client,
+  config: ManualConfig,
+  schema: string,
+  adLanguage: string
+): Promise<ManualPage[]> {
   const windowSql = `
     select
       'Window' as type,
@@ -255,7 +266,7 @@ async function fetchWindows(client: pg.Client, config: ManualConfig, schema: str
       m.ad_menu_id
     from ad_menu m
     join ad_window w on w.ad_window_id = m.ad_window_id
-    left join ad_menu_trl mt on mt.ad_language = $1 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
+    left join ad_menu_trl mt on mt.ad_language = $2 and mt.ad_menu_id = m.ad_menu_id and mt.istranslated = 'Y'
     left join ad_window_trl wt on wt.ad_language = $1 and wt.ad_window_id = w.ad_window_id and wt.istranslated = 'Y'
     where m.action = 'W' and m.isactive = 'Y'
     order by w.ad_window_id, m.ad_menu_id
@@ -307,7 +318,7 @@ async function fetchWindows(client: pg.Client, config: ManualConfig, schema: str
     order by t.ad_tab_id, f.seqno, f.ad_field_id
   `;
 
-  const windowResult = await client.query(windowSql, [config.language]);
+  const windowResult = await client.query(windowSql, [config.language, adLanguage]);
   const tabResult = await client.query(tabSql, [config.language]);
   const fieldResult = await client.query(fieldSql, [config.language, schema]);
 
@@ -388,7 +399,7 @@ async function fetchWorkflowNodes(client: pg.Client, config: ManualConfig): Prom
     with recursive nodeswf(ad_workflow_id, ad_wf_node_id, ad_wf_next_id, depth, path) as (
       select w.ad_workflow_id, w.ad_wf_node_id, wnn.ad_wf_next_id, 1, array[w.ad_wf_node_id::bigint]
       from ad_workflow w
-      join ad_wf_nodenext wnn on wnn.ad_wf_node_id = w.ad_wf_node_id and wnn.isactive = 'Y'
+      left join ad_wf_nodenext wnn on wnn.ad_wf_node_id = w.ad_wf_node_id and wnn.isactive = 'Y'
       where w.isactive = 'Y'
       union all
       select wn.ad_workflow_id, wn.ad_wf_node_id, wnn.ad_wf_next_id, nodeswf.depth + 1, nodeswf.path || wn.ad_wf_node_id::bigint
@@ -442,7 +453,11 @@ async function fetchWorkflowNodes(client: pg.Client, config: ManualConfig): Prom
 function groupPagesByObject(rows: Array<Record<string, unknown>>): ManualPage[] {
   const pages = new Map<string, ManualPage>();
   for (const row of rows) {
-    const type = string(row.type) as ManualPage["type"];
+    const rawType = string(row.type);
+    if (!isDocumentedType(rawType)) {
+      throw new Error(`Unexpected page type from query: ${rawType}`);
+    }
+    const type = rawType;
     const id = Number(row.id);
     const key = `${type}:${id}`;
     const name = string(row.name);

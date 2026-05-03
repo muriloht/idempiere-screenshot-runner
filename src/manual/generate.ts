@@ -14,6 +14,7 @@ export interface ManualGenerationResult {
   pages: number;
   copiedImages: number;
   placeholderImages: number;
+  placeholderMissingImages: number;
   keptImages: number;
   missingImages: number;
   docsDir: string;
@@ -40,7 +41,7 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
     await assertLanguageInstalled(client, manual.language);
     const dictLabels = await fetchDictionaryLabels(client, manual.language);
     return {
-      pages: await fetchManualPages(client, manual, db.schema),
+      pages: await fetchManualPages(client, manual, db.schema, config.adLanguage),
       indexItems: await fetchManualIndex(client, manual),
       labels: resolveManualLabels(manual.language, dictLabels, manual.labels)
     };
@@ -53,6 +54,7 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
 
   let copiedImages = 0;
   let placeholderImages = 0;
+  let placeholderMissingImages = 0;
   let keptImages = 0;
   let missingImages = 0;
 
@@ -65,6 +67,8 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
       copiedImages += 1;
     } else if (imageResult === "placeholder") {
       placeholderImages += 1;
+    } else if (imageResult === "placeholder-missing") {
+      placeholderMissingImages += 1;
     } else if (imageResult === "kept") {
       keptImages += 1;
     } else {
@@ -79,6 +83,7 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
     pages: pages.length,
     copiedImages,
     placeholderImages,
+    placeholderMissingImages,
     keptImages,
     missingImages,
     docsDir,
@@ -106,7 +111,7 @@ async function copyImage(
   page: ManualPage,
   config: ManualConfig,
   version: string
-): Promise<"copied" | "placeholder" | "kept" | "missing"> {
+): Promise<"copied" | "placeholder" | "placeholder-missing" | "kept" | "missing"> {
   const destination = join(resolve(config.imagesDir), manualImageFileName(page, config, version));
 
   for (const screenshotName of page.screenshotNames) {
@@ -124,9 +129,12 @@ async function copyImage(
     return "kept";
   }
 
-  if (config.placeholderImage && (await exists(config.placeholderImage))) {
-    await cp(config.placeholderImage, destination, { force: false });
-    return "placeholder";
+  if (config.placeholderImage) {
+    if (await exists(config.placeholderImage)) {
+      await cp(config.placeholderImage, destination, { force: false });
+      return "placeholder";
+    }
+    return "placeholder-missing";
   }
 
   return "missing";

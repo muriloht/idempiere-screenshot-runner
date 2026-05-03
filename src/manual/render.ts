@@ -17,7 +17,7 @@ export function renderManualPage(page: ManualPage, config: ManualConfig, labels:
   const image = `${config.publicImageBase.replace(/\/$/, "")}/${manualImageFileName(page, config, version)}`;
   const typeLabel = labels[TYPE_LABEL_KEYS[page.type]];
   const lines = [
-    `# ${typeLabel}: ${page.name}`,
+    `# ${typeLabel}: ${html(page.name)}`,
     "",
     `**[ ${labels.created}:** ${page.created} - **${labels.updated}:** ${page.updated} **]**  `,
     `**${labels.description}:** ${html(page.description)}  `,
@@ -25,7 +25,7 @@ export function renderManualPage(page: ManualPage, config: ManualConfig, labels:
   ];
 
   if (page.className) {
-    lines.push(`**${labels.class}:** [${page.className}](${config.javadocBaseUrl.replace(/\/$/, "")}/${page.className.replace(/\./g, "/")}.html)`);
+    lines.push(`**${labels.class}:** [${html(page.className)}](${config.javadocBaseUrl.replace(/\/$/, "")}/${page.className.replace(/\./g, "/")}.html)`);
   }
 
   lines.push("", `![](${image})`, "");
@@ -58,7 +58,7 @@ export function renderIndex(items: ManualIndexItem[], productName: string, label
         lines.push("");
       }
       const marker = level < 5 ? "#".repeat(level) : "";
-      lines.push(`${marker} ${item.name}`.trim(), "");
+      lines.push(`${marker} ${html(item.name)}`.trim(), "");
       continue;
     }
 
@@ -75,7 +75,7 @@ export function renderIndex(items: ManualIndexItem[], productName: string, label
     const action = item.type.toLowerCase();
     const file = `${item.encodedName}_${item.type}_ID-${item.sourceId}_v${normalizeFileName(version)}.md`;
     const typeLabel = labels[TYPE_LABEL_KEYS[item.type as CatalogItemType]] ?? item.type;
-    lines.push(`| [${escapeCell(item.name)}](./${action}/${file}) | ${typeLabel} | <small><br/> ${escapeCell(item.technical)} <br/></small> |<br/>`);
+    lines.push(`| [${cell(item.name)}](./${action}/${file}) | ${typeLabel} | <small><br/> ${cell(item.technical)} <br/></small> |<br/>`);
   }
 
   lines.push("");
@@ -85,12 +85,12 @@ export function renderIndex(items: ManualIndexItem[], productName: string, label
 function renderWindowTabs(page: ManualPage, config: ManualConfig, labels: ManualLabels): string[] {
   const lines: string[] = [];
   for (const tab of page.tabs ?? []) {
-    lines.push(`### ${labels.tab}: ${tab.name}`, "");
+    lines.push(`### ${labels.tab}: ${html(tab.name)}`, "");
     lines.push(`**[ ${labels.created}:** ${tab.created} - **${labels.updated}:** ${tab.updated} **]**   `);
     lines.push(`**${labels.description}:** ${html(tab.description)}  `);
     lines.push(`**${labels.help}:** ${html(tab.help)}  `);
     lines.push(`**${labels.tabLevel}:** ${tab.tabLevel}`, "");
-    lines.push(`${labels.table} ${tab.seqNo}: ${tab.name} - ${labels.fields}`, "");
+    lines.push(`${labels.table} ${tab.seqNo}: ${html(tab.name)} - ${labels.fields}`, "");
     lines.push(...renderFieldTable(tab.fields, config, labels), "");
   }
   return lines;
@@ -106,7 +106,7 @@ function renderFieldTable(fields: WindowField[], config: ManualConfig, labels: M
     const table = field.tableName.toLowerCase();
     const link = table ? `[${table}](${config.schemaspyBaseUrl.replace(/\/$/, "")}/${table}.html)` : "";
     lines.push(
-      `| ${escapeCell(field.name)} | ${escapeCell(html(field.description))} | ${escapeCell(html(field.help))} | ${link}.${escapeCell(field.columnName)}<small> ${escapeCell(field.dbType)} <br/> ${escapeCell(field.referenceName)}</small> |`
+      `| ${cell(field.name)} | ${cell(field.description)} | ${cell(field.help)} | ${link}.${cell(field.columnName)}<small> ${cell(field.dbType)} <br/> ${cell(field.referenceName)}</small> |`
     );
   }
 
@@ -120,7 +120,7 @@ function renderParameterTable(parameters: ProcessParameter[], labels: ManualLabe
   ];
   for (const parameter of parameters) {
     lines.push(
-      `| ${escapeCell(parameter.name)} | ${escapeCell(html(parameter.description))} | ${escapeCell(html(parameter.help))} | ${escapeCell(parameter.columnName)}<br/>${escapeCell(parameter.referenceName)} |`
+      `| ${cell(parameter.name)} | ${cell(parameter.description)} | ${cell(parameter.help)} | ${cell(parameter.columnName)}<br/>${cell(parameter.referenceName)} |`
     );
   }
   return lines;
@@ -133,7 +133,7 @@ function renderWorkflowTable(nodes: WorkflowNode[], labels: ManualLabels): strin
   ];
   for (const node of nodes) {
     lines.push(
-      `| ${escapeCell(node.name)} | ${escapeCell(html(node.description))} | ${escapeCell(html(node.help))} | ${escapeCell(node.actionName)} | ${escapeCell(node.zoomName)} |`
+      `| ${cell(node.name)} | ${cell(node.description)} | ${cell(node.help)} | ${cell(node.actionName)} | ${cell(node.zoomName)} |`
     );
   }
   return lines;
@@ -146,7 +146,10 @@ function html(value: string): string {
     .replace(/>/g, "&gt;");
 }
 
+function cell(value: string): string {
+  return escapeCell(html(value));
+}
+
 function escapeCell(value: string): string {
   return value.replace(/\|/g, "\\|").replace(/\r?\n/g, "<br/>");
 }
-
