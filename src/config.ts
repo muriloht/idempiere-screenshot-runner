@@ -13,6 +13,44 @@ const catalogItemTypeSchema = z.enum([
   "Info"
 ]);
 
+const manualLabelsSchema = z
+  .object({
+    typeWindow: z.string(),
+    typeProcess: z.string(),
+    typeReport: z.string(),
+    typeForm: z.string(),
+    typeWorkflow: z.string(),
+    typeTask: z.string(),
+    typeInfo: z.string(),
+    typeWindowsPlural: z.string(),
+    typeProcessesPlural: z.string(),
+    typeReportsPlural: z.string(),
+    typeFormsPlural: z.string(),
+    typeWorkflowsPlural: z.string(),
+    typeTasksPlural: z.string(),
+    typeInfosPlural: z.string(),
+    name: z.string(),
+    description: z.string(),
+    help: z.string(),
+    class: z.string(),
+    created: z.string(),
+    updated: z.string(),
+    tab: z.string(),
+    tabLevel: z.string(),
+    table: z.string(),
+    fields: z.string(),
+    parameters: z.string(),
+    type: z.string(),
+    zoom: z.string(),
+    technicalData: z.string(),
+    item: z.string(),
+    details: z.string(),
+    processParametersHeading: z.string(),
+    reportParametersHeading: z.string(),
+    workflowFieldsHeading: z.string()
+  })
+  .partial();
+
 const configSchema = z.object({
   url: z.string().url(),
   adLanguage: z.string().default("en_US"),
@@ -88,7 +126,8 @@ const configSchema = z.object({
       clean: z.boolean().default(false),
       javadocBaseUrl: z.string().url().default("https://example.com/javadoc"),
       schemaspyBaseUrl: z.string().url().default("https://example.com/schemaspy/tables"),
-      placeholderImage: z.string().optional()
+      placeholderImage: z.string().optional(),
+      labels: manualLabelsSchema.optional()
     })
     .optional(),
   filters: z

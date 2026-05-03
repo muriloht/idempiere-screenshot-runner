@@ -2,10 +2,32 @@
   "name": "idempiere-screenshot-runner",
   "version": "0.1.0",
   "description": "External screenshot runner for iDempiere WebUI using Playwright.",
+  "keywords": [
+    "idempiere",
+    "playwright",
+    "screenshot",
+    "docusaurus",
+    "manual",
+    "postgresql",
+    "webui",
+    "automation"
+  ],
+  "homepage": "https://github.com/muriloht/idempiere-screenshot-runner",
+  "bugs": {
+    "url": "https://github.com/muriloht/idempiere-screenshot-runner/issues"
+  },
   "license": "GPL-3.0-or-later",
+  "author": "Murilo H Torquato <murilo@muriloht.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muriloht/idempiere-screenshot-runner.git"
+  },
   "type": "module",
   "bin": {
     "idempiere-screenshots": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "scripts": {
     "build": "tsc",

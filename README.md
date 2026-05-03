@@ -123,14 +123,36 @@ node dist/cli.js manual --config config.yaml
 
 ## Manual Notes
 
-- `manual.language` controls the language used when reading translated iDempiere metadata.
-- `manual.productName` defines the product name used in generated manual image filenames.
+- `manual.language` controls the language used both for iDempiere metadata translations and for the generated Markdown scaffold (section titles, labels, table headers, Docusaurus category names). The runner verifies that the language is installed in `ad_language` before generating; if it is not, it errors out.
+- `manual.productName` defines the product name used in generated manual image filenames and as the title of the manual index page.
 - `manual.screenshotSystemName` must match the `output.systemName` used when screenshots were captured.
 - `manual.publicImageBase` must match the public image path used by Docusaurus.
 - `browser.concurrency` can greatly speed up screenshot capture, but it also increases load on the iDempiere server.
 
+### Label Resolution
+
+The Markdown scaffold (titles, table headers, etc.) is built from a `ManualLabels` table resolved with the following precedence:
+
+1. `manual.labels` overrides from `config.yaml` (highest priority);
+2. iDempiere data dictionary (`ad_element_trl`, `ad_table_trl`, `ad_message_trl`) for the configured `manual.language`;
+3. Built-in defaults shipped with the runner for the configured language (currently `en_US`, `pt_BR`, and `es_CO`);
+4. Built-in `en_US` defaults (final fallback).
+
+Use `manual.labels` to fix anything the dictionary does not cover, or to override translations for terms that vary by deployment. Example:
+
+```yaml
+manual:
+  language: es_ES
+  labels:
+    technicalData: Datos Técnicos
+    typeWindowsPlural: Ventanas
+    processParametersHeading: "Tabla: Parámetros del Proceso"
+```
+
+## License
+
+Released under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
+
 ## Origin
 
-This project was extracted from the screenshot automation work in `brerp-screenshot`, replacing the original Java/Selenium flow with an external TypeScript/Playwright runner.
-
-The Markdown manual generation was inspired by the previous `idempiere-stuff/genwikipages` flow, which generated pages from SQL and shell scripts. In this runner, that step was migrated to PostgreSQL queries and TypeScript rendering.
+Inspired by earlier screenshot automation and SQL/shell-based manual generation flows in the iDempiere community. This runner replaces those with an external TypeScript/Playwright pipeline and a PostgreSQL-driven Markdown generator.

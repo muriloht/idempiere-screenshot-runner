@@ -2,19 +2,23 @@ import { cp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { screenshotFileName } from "../catalog/normalize-name.js";
 import { withPostgres } from "../db/postgres.js";
-import type { ManualConfig, RunnerConfig } from "../types.js";
-import { fetchManualIndex, fetchManualPages } from "./query.js";
+import type { CatalogItemType, ManualConfig, RunnerConfig } from "../types.js";
+import type { ManualLabels } from "./labels.js";
+import { resolveManualLabels, TYPE_PLURAL_LABEL_KEYS } from "./labels.js";
+import { assertLanguageInstalled, fetchDictionaryLabels, fetchManualIndex, fetchManualPages } from "./query.js";
 import { manualDir, manualFileName, manualImageFileName, renderIndex, renderManualPage } from "./render.js";
 
-const categoryLabels = {
-  form: "Formularios",
-  info: "Info Windows",
-  process: "Processos",
-  report: "Relatorios",
-  task: "Tarefas",
-  window: "Janelas",
-  workflow: "Fluxos de Trabalho"
-} as const;
+const categoryDirsByType: Record<CatalogItemType, string> = {
+  Form: "form",
+  Info: "info",
+  Process: "process",
+  Report: "report",
+  Task: "task",
+  Window: "window",
+  Workflow: "workflow"
+};
+
+const categoryOrder: CatalogItemType[] = ["Form", "Info", "Process", "Report", "Task", "Window", "Workflow"];
 
 export interface ManualGenerationResult {
   pages: number;
@@ -40,13 +44,18 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
 
   await prepareOutput(docsDir, imagesDir, shouldClean);
 
-  const { pages, indexItems } = await withPostgres(config.db, async (client) => ({
-    pages: await fetchManualPages(client, manual),
-    indexItems: await fetchManualIndex(client, manual)
-  }));
+  const { pages, indexItems, labels } = await withPostgres(config.db, async (client) => {
+    await assertLanguageInstalled(client, manual.language);
+    const dictLabels = await fetchDictionaryLabels(client, manual.language);
+    return {
+      pages: await fetchManualPages(client, manual),
+      indexItems: await fetchManualIndex(client, manual),
+      labels: resolveManualLabels(manual.language, dictLabels, manual.labels)
+    };
+  });
 
-  for (const dir of Object.keys(categoryLabels)) {
-    await mkdir(join(docsDir, dir), { recursive: true });
+  for (const type of categoryOrder) {
+    await mkdir(join(docsDir, categoryDirsByType[type]), { recursive: true });
   }
   await mkdir(imagesDir, { recursive: true });
 
@@ -56,7 +65,7 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
 
   for (const page of pages) {
     const dir = manualDir(page.type);
-    await writeFile(join(docsDir, dir, manualFileName(page, config.output.version)), renderManualPage(page, manual, config.output.version), "utf8");
+    await writeFile(join(docsDir, dir, manualFileName(page, config.output.version)), renderManualPage(page, manual, labels, config.output.version), "utf8");
 
     const imageResult = await copyImage(page, manual, config.output.version);
     if (imageResult === "copied") {
@@ -68,8 +77,8 @@ export async function generateManual(config: RunnerConfig, cleanOverride?: boole
     }
   }
 
-  await writeCategories(docsDir);
-  await writeFile(join(docsDir, "index.md"), renderIndex(indexItems, manual.productName, config.output.version), "utf8");
+  await writeCategories(docsDir, labels);
+  await writeFile(join(docsDir, "index.md"), renderIndex(indexItems, manual.productName, labels, config.output.version), "utf8");
 
   return {
     pages: pages.length,
@@ -118,12 +127,12 @@ async function copyImage(
   return "missing";
 }
 
-async function writeCategories(docsDir: string): Promise<void> {
+async function writeCategories(docsDir: string, labels: ManualLabels): Promise<void> {
   await Promise.all(
-    Object.entries(categoryLabels).map(([dir, label], index) =>
+    categoryOrder.map((type, index) =>
       writeFile(
-        join(docsDir, dir, "_category_.json"),
-        `${JSON.stringify({ label, position: index + 1, collapsed: true }, null, 2)}\n`,
+        join(docsDir, categoryDirsByType[type], "_category_.json"),
+        `${JSON.stringify({ label: labels[TYPE_PLURAL_LABEL_KEYS[type]], position: index + 1, collapsed: true }, null, 2)}\n`,
         "utf8"
       )
     )

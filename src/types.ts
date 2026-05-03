@@ -1,3 +1,5 @@
+import type { PartialManualLabels } from "./manual/labels.js";
+
 export type CatalogItemType =
   | "Window"
   | "Process"
@@ -70,6 +72,7 @@ export interface ManualConfig {
   javadocBaseUrl: string;
   schemaspyBaseUrl: string;
   placeholderImage?: string;
+  labels?: PartialManualLabels;
 }
 
 export interface RunnerConfig {

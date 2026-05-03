@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { normalizeFileName } from "../catalog/normalize-name.js";
 import type { ManualConfig } from "../types.js";
+import type { PartialManualLabels } from "./labels.js";
 import type { ManualIndexItem, ManualPage, ProcessParameter, WindowField, WindowTab, WorkflowNode } from "./model.js";
 
 const typeSql = `
@@ -15,6 +16,67 @@ const typeSql = `
     else 'Menu'
   end
 `;
+
+export async function assertLanguageInstalled(client: pg.Client, language: string): Promise<void> {
+  const result = await client.query<{ count: string }>(
+    "select count(*)::text as count from ad_language where ad_language = $1 and isactive = 'Y'",
+    [language]
+  );
+  if (Number(result.rows[0]?.count ?? "0") === 0) {
+    throw new Error(
+      `Language '${language}' not found in iDempiere (ad_language). Configure manual.language to an installed AD language code.`
+    );
+  }
+}
+
+export async function fetchDictionaryLabels(client: pg.Client, language: string): Promise<PartialManualLabels> {
+  const sql = `
+    with elements(key, columnname) as (values
+      ('name', 'Name'),
+      ('description', 'Description'),
+      ('help', 'Help'),
+      ('class', 'Classname'),
+      ('tabLevel', 'TabLevel'),
+      ('created', 'Created'),
+      ('updated', 'Updated')
+    ),
+    tables(key, tablename) as (values
+      ('typeWindow', 'AD_Window'),
+      ('typeProcess', 'AD_Process'),
+      ('typeForm', 'AD_Form'),
+      ('typeWorkflow', 'AD_Workflow'),
+      ('typeTask', 'AD_Task'),
+      ('typeInfo', 'AD_InfoWindow'),
+      ('tab', 'AD_Tab')
+    ),
+    messages(key, msgvalue) as (values
+      ('typeReport', 'Report'),
+      ('zoom', 'Zoom')
+    )
+    select e.key as key, coalesce(nullif(et.name, ''), ae.name) as value
+    from elements e
+    join ad_element ae on lower(ae.columnname) = lower(e.columnname)
+    left join ad_element_trl et on et.ad_element_id = ae.ad_element_id and et.ad_language = $1 and et.istranslated = 'Y'
+    union all
+    select t.key, coalesce(nullif(att.name, ''), atb.name)
+    from tables t
+    join ad_table atb on lower(atb.tablename) = lower(t.tablename)
+    left join ad_table_trl att on att.ad_table_id = atb.ad_table_id and att.ad_language = $1 and att.istranslated = 'Y'
+    union all
+    select m.key, coalesce(nullif(mt.msgtext, ''), msg.msgtext)
+    from messages m
+    join ad_message msg on msg.value = m.msgvalue
+    left join ad_message_trl mt on mt.ad_message_id = msg.ad_message_id and mt.ad_language = $1 and mt.istranslated = 'Y'
+  `;
+  const result = await client.query<{ key: string; value: string | null }>(sql, [language]);
+  const labels: PartialManualLabels = {};
+  for (const row of result.rows) {
+    if (row.value && row.value.length > 0) {
+      (labels as Record<string, string>)[row.key] = row.value;
+    }
+  }
+  return labels;
+}
 
 export async function fetchManualPages(client: pg.Client, config: ManualConfig): Promise<ManualPage[]> {
   const simple = await fetchSimplePages(client, config);
