@@ -56,6 +56,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ### Fixed
 - `.claude/`, `.codex/` and `.agents/` are now in `.gitignore`, so AI
   tooling caches do not get tracked or shipped to npm.
+- Screenshots now capture the iDempiere content panel
+  (`#desktop_tabbox_tabpanels`) instead of the full viewport. Removes
+  the iDempiere header, the Favorites/Recent Items sidebar, the Tool
+  Tip / How To sidebar and the Home/breadcrumb tab bar from every PNG.
+  Falls back to the previous viewport screenshot when the selector is
+  not present.
 
 ## [0.1.0]
 

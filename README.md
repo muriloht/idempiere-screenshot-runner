@@ -175,6 +175,19 @@ manual:
     processParametersHeading: "Tabla: Parámetros del Proceso"
 ```
 
+## Screenshot Cropping
+
+Screenshots target `#desktop_tabbox_tabpanels` — the iDempiere content
+panel — instead of the full viewport. This drops the iDempiere header,
+the left Favorites/Recent Items sidebar, the right Tool Tip / How To
+sidebar and the Home/breadcrumb tab bar from every PNG, so screenshots
+across the manual stop showing redundant chrome.
+
+If your iDempiere customization replaces or hides that DOM node, the
+runner falls back to the full viewport screenshot. The selector is
+stable across recent iDempiere versions (tested on 14.x); if it
+changes, override `captureContent` in `src/browser/webui.ts`.
+
 ## Known Limitations
 
 - **WebUI/ZK coupling.** Item navigation uses the iDempiere global search

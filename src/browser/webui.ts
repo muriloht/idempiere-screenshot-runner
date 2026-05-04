@@ -343,7 +343,7 @@ async function captureItem(
   try {
     await closeActiveTab(page);
     await openItem(page, item.searchName, config.browser.timeoutMs);
-    await page.screenshot({ path: file, fullPage: false });
+    await captureContent(page, file);
     await closeActiveTab(page);
     return { item, ok: true, file };
   } catch (error) {
@@ -469,6 +469,15 @@ async function acceptFindDialogIfPresent(page: Page, timeoutMs: number): Promise
 
     await page.waitForTimeout(250);
   }
+}
+
+async function captureContent(page: Page, file: string): Promise<void> {
+  const tabPanels = page.locator("#desktop_tabbox_tabpanels");
+  if ((await tabPanels.count()) > 0 && (await tabPanels.first().isVisible().catch(() => false))) {
+    await tabPanels.first().screenshot({ path: file });
+    return;
+  }
+  await page.screenshot({ path: file, fullPage: false });
 }
 
 async function closeActiveTab(page: Page): Promise<void> {
