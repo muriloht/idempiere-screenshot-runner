@@ -150,6 +150,7 @@ async function openWorkerSession(
 
     try {
       await login(page, config, loginConfig);
+      await applyCaptureStyles(page);
       return { context, page };
     } catch (error) {
       lastError = error;
@@ -471,10 +472,21 @@ async function acceptFindDialogIfPresent(page: Page, timeoutMs: number): Promise
   }
 }
 
+async function applyCaptureStyles(page: Page): Promise<void> {
+  await page
+    .addStyleTag({
+      content: `
+        #desktop_tabbox_tabs li.z-tab:not(.z-tab-selected) { display: none !important; }
+        #desktop_tabbox_tabs .z-tab-close { display: none !important; }
+      `
+    })
+    .catch(() => undefined);
+}
+
 async function captureContent(page: Page, file: string): Promise<void> {
-  const tabPanels = page.locator("#desktop_tabbox_tabpanels");
-  if ((await tabPanels.count()) > 0 && (await tabPanels.first().isVisible().catch(() => false))) {
-    await tabPanels.first().screenshot({ path: file });
+  const tabbox = page.locator("#desktop_tabbox");
+  if ((await tabbox.count()) > 0 && (await tabbox.first().isVisible().catch(() => false))) {
+    await tabbox.first().screenshot({ path: file });
     return;
   }
   await page.screenshot({ path: file, fullPage: false });

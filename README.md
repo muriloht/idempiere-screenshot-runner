@@ -177,16 +177,20 @@ manual:
 
 ## Screenshot Cropping
 
-Screenshots target `#desktop_tabbox_tabpanels` — the iDempiere content
-panel — instead of the full viewport. This drops the iDempiere header,
-the left Favorites/Recent Items sidebar, the right Tool Tip / How To
-sidebar and the Home/breadcrumb tab bar from every PNG, so screenshots
-across the manual stop showing redundant chrome.
+Screenshots target `#desktop_tabbox` — the iDempiere tab container —
+instead of the full viewport. This drops the iDempiere header, the
+left Favorites/Recent Items sidebar and the right Tool Tip / How To
+sidebar from every PNG, so screenshots across the manual stop showing
+redundant chrome. The active tab header is kept, which gives each
+screenshot a labeled top bar (e.g. `Business Partner Group: Staff`).
 
-If your iDempiere customization replaces or hides that DOM node, the
+A small CSS injection hides the inactive `Home` tab and the per-tab
+close button so they don't pollute the cropped image. If your
+iDempiere customization replaces or hides `#desktop_tabbox`, the
 runner falls back to the full viewport screenshot. The selector is
 stable across recent iDempiere versions (tested on 14.x); if it
-changes, override `captureContent` in `src/browser/webui.ts`.
+changes, override `captureContent` and `applyCaptureStyles` in
+`src/browser/webui.ts`.
 
 ## Known Limitations
 
