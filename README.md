@@ -16,9 +16,18 @@ External TypeScript/Playwright runner for capturing iDempiere WebUI screenshots 
 - Node.js 22, or another version compatible with this project's `tsconfig`.
 - Network access to the iDempiere PostgreSQL database.
 - Network access to the iDempiere WebUI.
-- A Docusaurus 3 site (preset-classic) to host the generated manual. The
-  output uses `@theme/Tabs`, `@theme/TabItem` and `@theme/DocCardList`,
-  which all ship with the classic preset.
+- The iDempiere server must be running with the
+  `server.product.functionaltest` launcher (selected via the
+  `org.eclipse.equinox.simpleconfigurator/bundles.info` /
+  `config.ini` shipped with that product). The default
+  `server.product` launcher enables interactive prompts, the
+  *Welcome* dialog and other UX guards that block headless
+  Playwright runs. The functional test product disables them,
+  which is what makes the global search → open item flow used
+  by this runner reliable.
+- A Docusaurus 3 site (preset-classic) to host the generated
+  manual. The output uses stock Markdown plus Infima `badge`
+  classes; no extra components or theme swizzling is required.
 
 ## Installation
 
