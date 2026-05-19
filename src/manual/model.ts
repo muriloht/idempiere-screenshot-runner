@@ -4,6 +4,7 @@ export interface ManualPage {
   type: CatalogItemType;
   id: number;
   name: string;
+  technicalName: string;
   screenshotNames: string[];
   created: string;
   updated: string;
@@ -57,8 +58,8 @@ export interface ManualIndexItem {
   depth: number;
   isSummary: boolean;
   name: string;
+  technicalName: string;
   type: string;
   technical: string;
   sourceId: number | null;
-  encodedName: string;
 }

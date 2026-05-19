@@ -52,8 +52,8 @@ Then adjust the main sections:
 - `login`: user, password, language, client, and role for tenant-level screens.
 - `systemLogin`: optional login for system-level screens.
 - `browser`: browser, viewport, timeout, and concurrency settings.
-- `output`: screenshot directory, system name, and version.
-- `manual`: Markdown/image destinations and manual language.
+- `output`: screenshot directory, system name, version, and image optimization.
+- `manual`: Markdown destination and manual language.
 - `filters`: included screen types and optional menu limit.
 
 Keep `config.yaml` local. It usually contains credentials and is ignored by Git.
@@ -141,28 +141,43 @@ node dist/cli.js manual --config config.yaml
 ## Manual Notes
 
 - `manual.language` controls the language used both for iDempiere metadata translations and for the generated Markdown scaffold (section titles, labels, table headers, Docusaurus category names). The runner verifies that the language is installed in `ad_language` before generating; if it is not, it errors out.
-- `manual.productName` defines the product name used in generated manual image filenames and as the title of the manual index page.
+- `manual.productName` is used as the title of the manual index page.
 - `manual.screenshotSystemName` must match the `output.systemName` used when screenshots were captured. Otherwise the manual generator looks for files that do not exist and falls back to the placeholder image (or "missing").
-- `manual.publicImageBase` must match the public image path used by Docusaurus.
+- `output.optimizeImages` (default `true`) re-encodes each captured PNG with `sharp` using palette quantization, typically cutting file size by 50-70% with no perceptible quality loss for UI screenshots. Set to `false` to keep raw Playwright PNG output.
 - `manual.menuTreeId` defaults to `10`, which is the standard iDempiere main menu tree. Override it if your installation uses a custom tree.
 - `manual.javadocBaseUrl` and `manual.schemaspyBaseUrl` are optional. When set, classnames and table names become hyperlinks; otherwise they render as inline code/text.
 - `browser.concurrency` can greatly speed up screenshot capture, but it also increases load on the iDempiere server. Concurrency above ~20 is aggressive and may destabilize ZK sessions.
 
 ### Generated layout
 
-- Per-object pages are emitted as `.mdx` with YAML front-matter
-  (`title`, `sidebar_label`, `description`, `tags`).
-- The header carries Infima badges (type, internal id), a date line and
-  the screenshot. Description and Help render as plain Markdown
-  paragraphs, so short text does not blow up into oversized boxes.
+- Per-object pages live under `manual/<type>/<slug>.mdx`, where `<slug>`
+  comes from the untranslated `AD_Window.Name`/`AD_Process.Name`/etc.
+  put through the same `slugify` used by `idempiere-rest`. Example:
+  `manual/window/business-partner.mdx`, `manual/process/order-batch-process.mdx`.
+- Slugs are deliberately language-independent so URLs stay stable across
+  the configured `manual.language`.
+- Filenames carry no version. Multi-version snapshots are handled by
+  Docusaurus itself via `npm run docusaurus docs:version <version>`,
+  which copies the current `docs/manual/**` tree into
+  `versioned_docs/version-<version>/manual/**`.
+- Images sit **co-located** with each MDX in `manual/<type>/img/<slug>.png`
+  and are referenced via relative paths (`![alt](./img/<slug>.png)`),
+  so Docusaurus's versioning copies them into the snapshot automatically.
+  No `static/` path coordination is required between releases.
+- The PNGs captured in `output.dir` keep their internal versioned
+  filenames; only the published copies use the slug name.
+- Per-object pages use YAML front-matter (`title`, `sidebar_label`,
+  `description`, `tags`) and an Infima badge row for type and internal id.
+  Description and Help render as plain Markdown paragraphs, so short
+  text does not blow up into oversized boxes.
 - Window pages emit each iDempiere tab as a sequential `## Tab: X`
   section. Docusaurus' right TOC then auto-builds the in-page
   navigation, and `Ctrl+F` works across the whole window.
 - The `index.mdx` mirrors the iDempiere menu hierarchy as headings and
   lists each item as a one-line Markdown link
-  (`- **[Name](./window/Foo.mdx)** — Type · technical info`). The
-  `.mdx` extension lets Docusaurus' `transformLinks` resolve the right
-  doc URL.
+  (`- **[Name](./window/business-partner.mdx)** — Type · technical info`).
+  The `.mdx` extension lets Docusaurus' `transformLinks` resolve the
+  right doc URL.
 
 ### Label Resolution
 
@@ -209,10 +224,12 @@ changes, override `captureContent` and `applyCaptureStyles` in
 - **Menu name vs object name.** The generated manual deduplicates by object
   ID, so multiple menu entries pointing to the same window collapse into
   one page. The page is named after the object, not the menu.
-- **Stale screenshots.** Filenames embed `output.systemName` and
-  `output.version`. Changing either invalidates previously captured PNGs.
-  The same applies to changing `adLanguage`, since the screenshot file is
-  keyed off the menu name in that language.
+- **Stale screenshots.** Captured PNGs in `output.dir` embed
+  `output.systemName` and `output.version` in their filenames, so
+  changing either invalidates them. The same applies to changing
+  `adLanguage`, since the captured filename is keyed off the menu name
+  in that language. Generated `manual/` filenames are slug-based and
+  do not embed the version.
 - **Data-dependent screens.** Windows that require existing rows or a
   specific document state may capture a "Find" dialog or an empty grid.
   The runner auto-confirms standard Find dialogs but will not seed data.

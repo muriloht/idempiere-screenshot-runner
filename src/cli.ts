@@ -65,7 +65,6 @@ program
     const result = await generateManual(config, options.clean ? true : undefined);
     console.log(`Manual written: ${result.pages} pages`);
     console.log(`Docs: ${result.docsDir}`);
-    console.log(`Images: ${result.imagesDir}`);
     console.log(
       `Images copied: ${result.copiedImages}, placeholders: ${result.placeholderImages}, placeholderMissing: ${result.placeholderMissingImages}, kept: ${result.keptImages}, missing: ${result.missingImages}`
     );

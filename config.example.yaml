@@ -38,12 +38,13 @@ output:
   dir: ./screenshots
   systemName: iDempiere
   version: 12.0.0
+  # Optimize captured PNGs with sharp (palette quantization, lossless for typical UI).
+  # Set to false to keep raw Playwright output.
+  optimizeImages: true
 
 manual:
   language: pt_BR
   docsDir: ./manual/docs/system-manual/idempiere
-  imagesDir: ./manual/static/img/system-manual/idempiere
-  publicImageBase: /img/system-manual/idempiere
   screenshotDir: ./screenshots
   productName: iDempiere
   screenshotSystemName: iDempiere

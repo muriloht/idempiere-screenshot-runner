@@ -7,6 +7,14 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Added
+- `output.optimizeImages` config flag (default `true`). Re-encodes each
+  captured PNG with `sharp` (palette quantization, lossless compression
+  level 9, effort 10) right after Playwright writes it. Typical 50-70%
+  size reduction with no perceptible quality loss for UI screenshots.
+  Adds `sharp` as a runtime dependency.
+- `slugify` helper in `src/catalog/normalize-name.ts` that mirrors
+  `TypeConverterUtils.slugify` from `idempiere-rest`, so manual page
+  URLs match the slugs exposed by the REST API.
 - `manual.menuTreeId` config option (default `10`) for installations that
   use a non-standard iDempiere main menu tree.
 - `CHANGELOG.md` and explicit `files` whitelist in `package.json` so
@@ -17,6 +25,24 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 - `prepublishOnly` script that builds before publishing.
 
 ### Changed
+- **Manual filenames are now slug-based and unversioned.** Per-object
+  pages emit as `manual/<type>/<slug>.mdx` (e.g.
+  `manual/window/business-partner.mdx`) instead of the previous
+  `<Name>_<Type>_ID-<id>_v<Version>.mdx`. Slugs are derived from the
+  untranslated `AD_Window.Name`/`AD_Process.Name`/etc., matching
+  `idempiere-rest`'s `slugify`, so URLs stay stable across locales.
+  Multi-version snapshots are now expected to be handled by Docusaurus
+  itself (`docusaurus docs:version`), not by encoding the version in
+  filenames.
+- **Manual images are co-located with each MDX page** under
+  `manual/<type>/img/<slug>.png` and referenced via relative paths
+  (`![](./img/<slug>.png)`). This lets Docusaurus's `docs:version`
+  copy the images into the version snapshot automatically, so v13
+  stable pages never lose their original screenshots when v14 Next
+  regenerates. The `manual.imagesDir` and `manual.publicImageBase`
+  config options are removed; the runner now derives the image path
+  from `manual.docsDir`. Source PNGs in `screenshots/` keep their
+  versioned names.
 - **Manual output is now MDX.** Per-object pages are emitted as `.mdx`
   with YAML front-matter (`title`, `sidebar_label`, `description`,
   `tags`) and a small badge row for type and internal id.
@@ -52,6 +78,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
   site.
 - If your Docusaurus sidebar referenced `index.md`, update it to
   `index.mdx` (the route itself is unchanged).
+- **URL breaking change.** Existing inbound links to
+  `<Name>_<Type>_ID-<id>_v<Version>` pages will 404. Re-run
+  `node dist/cli.js manual --config config.yaml --clean` after
+  upgrading to regenerate the manual under the new slug layout, then
+  let Docusaurus snapshot the version with
+  `npm run docusaurus docs:version <version>`.
 
 ### Fixed
 - `.claude/`, `.codex/` and `.agents/` are now in `.gitignore`, so AI

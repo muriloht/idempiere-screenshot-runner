@@ -2,6 +2,7 @@ import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { clickZk, fillZk, selectCombobox, waitForZk, waitResponse } from "./zk.js";
+import { optimizePng } from "./optimize.js";
 import { screenshotFileName } from "../catalog/normalize-name.js";
 import type { CatalogItem, LoginConfig, PageState, RunnerConfig, ScreenshotResult } from "../types.js";
 
@@ -345,6 +346,9 @@ async function captureItem(
     await closeActiveTab(page);
     await openItem(page, item.searchName, config.browser.timeoutMs);
     await captureContent(page, file);
+    if (config.output.optimizeImages) {
+      await optimizePng(file);
+    }
     await closeActiveTab(page);
     return { item, ok: true, file };
   } catch (error) {

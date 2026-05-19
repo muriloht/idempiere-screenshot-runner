@@ -1,5 +1,4 @@
 import type pg from "pg";
-import { normalizeFileName } from "../catalog/normalize-name.js";
 import { actionTypeCaseSql } from "../db/action-type.js";
 import type { ManualConfig } from "../types.js";
 import { isDocumentedType } from "./categories.js";
@@ -121,6 +120,16 @@ export async function fetchManualIndex(client: pg.Client, config: ManualConfig):
         when 'I' then coalesce(itrl.name, i.name)
         else coalesce(mtrl.name, m.name)
       end as name,
+      case m.action
+        when 'F' then f.name
+        when 'P' then p.name
+        when 'R' then p.name
+        when 'T' then t.name
+        when 'W' then w.name
+        when 'X' then x.name
+        when 'I' then i.name
+        else m.name
+      end as technical_name,
       ${typeSql} as type,
       coalesce(
         case
@@ -171,18 +180,19 @@ export async function fetchManualIndex(client: pg.Client, config: ManualConfig):
     depth: Number(row.depth),
     isSummary: row.issummary === "Y",
     name: string(row.name),
+    technicalName: string(row.technical_name),
     type: string(row.type),
     technical: string(row.technical),
-    sourceId: numberOrNull(row.source_id),
-    encodedName: normalizeFileName(string(row.name))
+    sourceId: numberOrNull(row.source_id)
   }));
 }
 
 async function fetchSimplePages(client: pg.Client, config: ManualConfig, adLanguage: string): Promise<ManualPage[]> {
   const sql = `
-    select type, id, name, screenshot_name, created, updated, description, help, classname, ad_menu_id
+    select type, id, name, technical_name, screenshot_name, created, updated, description, help, classname, ad_menu_id
     from (
       select 'Process' as type, p.ad_process_id as id, coalesce(pt.name, p.name) as name,
+             p.name as technical_name,
              coalesce(mt.name, m.name) as screenshot_name,
              to_char(p.created, 'dd/mm/YYYY') as created, to_char(p.updated, 'dd/mm/YYYY') as updated,
              coalesce(pt.description, p.description, '') as description, coalesce(pt.help, p.help, '') as help,
@@ -194,6 +204,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig, adLangu
       where m.action = 'P' and m.isactive = 'Y'
       union all
       select 'Report', p.ad_process_id, coalesce(pt.name, p.name),
+             p.name,
              coalesce(mt.name, m.name),
              to_char(p.created, 'dd/mm/YYYY'), to_char(p.updated, 'dd/mm/YYYY'),
              coalesce(pt.description, p.description, ''), coalesce(pt.help, p.help, ''),
@@ -205,6 +216,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig, adLangu
       where m.action = 'R' and m.isactive = 'Y'
       union all
       select 'Form', f.ad_form_id, coalesce(ft.name, f.name),
+             f.name,
              coalesce(mt.name, m.name),
              to_char(f.created, 'dd/mm/YYYY'), to_char(f.updated, 'dd/mm/YYYY'),
              coalesce(ft.description, f.description, ''), coalesce(ft.help, f.help, ''),
@@ -216,6 +228,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig, adLangu
       where m.action = 'X' and m.isactive = 'Y'
       union all
       select 'Workflow', w.ad_workflow_id, coalesce(wt.name, w.name),
+             w.name,
              coalesce(mt.name, m.name),
              to_char(w.created, 'dd/mm/YYYY'), to_char(w.updated, 'dd/mm/YYYY'),
              coalesce(wt.description, w.description, ''), coalesce(wt.help, w.help, ''),
@@ -227,6 +240,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig, adLangu
       where m.action = 'F' and m.isactive = 'Y'
       union all
       select 'Task', t.ad_task_id, coalesce(tt.name, t.name),
+             t.name,
              coalesce(mt.name, m.name),
              to_char(t.created, 'dd/mm/YYYY'), to_char(t.updated, 'dd/mm/YYYY'),
              coalesce(tt.description, t.description, ''), coalesce(tt.help, t.help, ''),
@@ -238,6 +252,7 @@ async function fetchSimplePages(client: pg.Client, config: ManualConfig, adLangu
       where m.action = 'T' and m.isactive = 'Y'
       union all
       select 'Info', i.ad_infowindow_id, coalesce(it.name, i.name),
+             i.name,
              coalesce(mt.name, m.name),
              to_char(i.created, 'dd/mm/YYYY'), to_char(i.updated, 'dd/mm/YYYY'),
              coalesce(it.description, i.description, ''), coalesce(it.help, i.help, ''),
@@ -266,6 +281,7 @@ async function fetchWindows(
       'Window' as type,
       w.ad_window_id as id,
       coalesce(wt.name, w.name) as name,
+      w.name as technical_name,
       coalesce(mt.name, m.name) as screenshot_name,
       to_char(w.created, 'dd/mm/YYYY') as created,
       to_char(w.updated, 'dd/mm/YYYY') as updated,
@@ -484,6 +500,7 @@ function groupPagesByObject(rows: Array<Record<string, unknown>>): ManualPage[] 
       type,
       id,
       name,
+      technicalName: string(row.technical_name) || name,
       screenshotNames: screenshotName ? [screenshotName] : [],
       created: string(row.created),
       updated: string(row.updated),

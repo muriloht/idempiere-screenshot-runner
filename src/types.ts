@@ -58,13 +58,12 @@ export interface OutputConfig {
   dir: string;
   systemName: string;
   version: string;
+  optimizeImages: boolean;
 }
 
 export interface ManualConfig {
   language: string;
   docsDir: string;
-  imagesDir: string;
-  publicImageBase: string;
   screenshotDir: string;
   productName: string;
   screenshotSystemName: string;

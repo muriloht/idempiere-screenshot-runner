@@ -112,14 +112,13 @@ const configSchema = z.object({
   output: z.object({
     dir: z.string(),
     systemName: z.string().default("iDempiere"),
-    version: z.string().default("unknown")
+    version: z.string().default("unknown"),
+    optimizeImages: z.boolean().default(true)
   }),
   manual: z
     .object({
       language: z.string().default("pt_BR"),
       docsDir: z.string(),
-      imagesDir: z.string(),
-      publicImageBase: z.string().default("/img/system-manual/idempiere"),
       screenshotDir: z.string().optional(),
       productName: z.string().optional(),
       screenshotSystemName: z.string().optional(),

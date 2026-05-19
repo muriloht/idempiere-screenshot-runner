@@ -1,25 +1,33 @@
-import { normalizeFileName } from "../catalog/normalize-name.js";
+import { slugify } from "../catalog/normalize-name.js";
 import type { CatalogItemType, ManualConfig } from "../types.js";
 import { isDocumentedType } from "./categories.js";
 import type { ManualLabels } from "./labels.js";
 import { TYPE_LABEL_KEYS } from "./labels.js";
 import type { ManualIndexItem, ManualPage, ProcessParameter, WindowField, WindowTab, WorkflowNode } from "./model.js";
 
-export function manualFileName(page: Pick<ManualPage, "type" | "id" | "name">, version: string): string {
-  return `${manualPageSlug(page, version)}.mdx`;
+export function manualPageSlug(page: Pick<ManualPage, "technicalName">): string {
+  return slugify(page.technicalName);
 }
 
-export function manualImageFileName(page: Pick<ManualPage, "type" | "name">, config: ManualConfig, version: string): string {
-  return `${normalizeFileName(page.name)}-${page.type}_${normalizeFileName(config.productName)}_v${normalizeFileName(version)}.png`;
+export function manualFileName(page: Pick<ManualPage, "technicalName">): string {
+  return `${manualPageSlug(page)}.mdx`;
 }
 
-function manualPageSlug(page: Pick<ManualPage, "type" | "id" | "name">, version: string): string {
-  return `${normalizeFileName(page.name)}_${page.type}_ID-${page.id}_v${normalizeFileName(version)}`;
+export function manualImageFileName(page: Pick<ManualPage, "technicalName">): string {
+  return `${manualPageSlug(page)}.png`;
 }
 
-export function renderManualPage(page: ManualPage, config: ManualConfig, labels: ManualLabels, version: string): string {
+export function manualImageRelativePath(page: Pick<ManualPage, "technicalName">): string {
+  return `./img/${manualImageFileName(page)}`;
+}
+
+export function manualImageFsPath(page: Pick<ManualPage, "type" | "technicalName">): string {
+  return `${page.type.toLowerCase()}/img/${manualImageFileName(page)}`;
+}
+
+export function renderManualPage(page: ManualPage, config: ManualConfig, labels: ManualLabels): string {
   const typeLabel = labels[TYPE_LABEL_KEYS[page.type]];
-  const image = `${config.publicImageBase.replace(/\/$/, "")}/${manualImageFileName(page, config, version)}`;
+  const image = manualImageRelativePath(page);
   const lines: string[] = [];
 
   lines.push(...frontMatter(page, typeLabel));
@@ -54,7 +62,7 @@ export function renderManualPage(page: ManualPage, config: ManualConfig, labels:
   return `${lines.join("\n").replace(/\n{4,}/g, "\n\n\n")}\n`;
 }
 
-export function renderIndex(items: ManualIndexItem[], productName: string, labels: ManualLabels, version: string): string {
+export function renderIndex(items: ManualIndexItem[], productName: string, labels: ManualLabels): string {
   const lines: string[] = [
     "---",
     `title: ${yamlScalar(productName)}`,
@@ -73,7 +81,7 @@ export function renderIndex(items: ManualIndexItem[], productName: string, label
       return;
     }
     for (const item of buffer) {
-      lines.push(renderIndexEntry(item, typeLabels, version));
+      lines.push(renderIndexEntry(item, typeLabels));
     }
     lines.push("");
     buffer = [];
@@ -238,13 +246,11 @@ function buildTypeLabels(labels: ManualLabels): Record<CatalogItemType, string> 
 
 function renderIndexEntry(
   item: ManualIndexItem,
-  typeLabels: Record<CatalogItemType, string>,
-  version: string
+  typeLabels: Record<CatalogItemType, string>
 ): string {
   const type = item.type as CatalogItemType;
   const action = type.toLowerCase();
-  const safeVersion = normalizeFileName(version);
-  const slug = `./${action}/${item.encodedName}_${type}_ID-${item.sourceId}_v${safeVersion}.mdx`;
+  const slug = `./${action}/${slugify(item.technicalName)}.mdx`;
   const typeLabel = typeLabels[type] ?? item.type;
   const technical = stripMarkdown(item.technical);
   const trail = technical ? ` · ${html(technical)}` : "";
